@@ -1,0 +1,27 @@
+[package]
+name = "venomscope"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "TUI para montar payloads do msfvenom: busca, formulário e geração do arquivo"
+license = "MIT"
+
+[dependencies]
+ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
+serde_json = "1"
+unicode-width = "0.2"
+
+# Sobrevive ao Ctrl+C (SIGINT) enquanto o msfvenom roda em primeiro plano.
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
+[dev-dependencies]
+insta = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

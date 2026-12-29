@@ -1,0 +1,80 @@
+{
+  "payload/windows/x64/meterpreter/reverse_tcp": {
+    "name": "Windows Meterpreter (Reflective Injection x64), Windows x64 Reverse TCP Stager",
+    "fullname": "payload/windows/x64/meterpreter/reverse_tcp",
+    "type": "payload",
+    "rank": 0,
+    "disclosure_date": "",
+    "check": false,
+    "platform": "Windows",
+    "description": "Inject the meterpreter server DLL via the Reflective Dll Injection payload (Windows x64). Connect back to the attacker.",
+    "references": [],
+    "rport": null,
+    "author": ["skape", "sf"]
+  },
+  "payload/linux/x64/shell_reverse_tcp": {
+    "name": "Linux Command Shell, Reverse TCP Inline",
+    "fullname": "payload/linux/x64/shell_reverse_tcp",
+    "type": "payload",
+    "rank": 0,
+    "disclosure_date": "",
+    "check": false,
+    "platform": "Linux",
+    "description": "Connect back to attacker and spawn a command shell.",
+    "references": [],
+    "rport": null,
+    "author": ["ricky"]
+  },
+  "payload/php/meterpreter/reverse_tcp": {
+    "name": "PHP Meterpreter, PHP Reverse TCP Stager",
+    "fullname": "payload/php/meterpreter/reverse_tcp",
+    "type": "payload",
+    "rank": 0,
+    "disclosure_date": "",
+    "check": false,
+    "platform": "PHP",
+    "description": "Run a meterpreter server in PHP. Reverse PHP connect back stager with checks for disabled functions.",
+    "references": [],
+    "rport": null,
+    "author": ["egypt"]
+  },
+  "payload/windows/x64/meterpreter/bind_tcp": {
+    "name": "Windows Meterpreter (Reflective Injection x64), Windows x64 Bind TCP Stager",
+    "fullname": "payload/windows/x64/meterpreter/bind_tcp",
+    "type": "payload",
+    "rank": 0,
+    "disclosure_date": "",
+    "check": false,
+    "platform": "Windows",
+    "description": "Inject the meterpreter server DLL via the Reflective Dll Injection payload (Windows x64). Listen for a connection.",
+    "references": [],
+    "rport": null,
+    "author": ["sf"]
+  },
+  "payload/cmd/unix/reverse_bash": {
+    "name": "Unix Command Shell, Reverse TCP (/dev/tcp)",
+    "fullname": "payload/cmd/unix/reverse_bash",
+    "type": "payload",
+    "rank": 0,
+    "disclosure_date": "",
+    "check": false,
+    "platform": "Unix",
+    "description": "Creates an interactive shell via bash's builtin /dev/tcp.",
+    "references": [],
+    "rport": null,
+    "author": ["hdm"]
+  },
+  "exploit/windows/smb/ms17_010_eternalblue": {
+    "name": "MS17-010 EternalBlue SMB Remote Windows Kernel Pool Corruption",
+    "fullname": "exploit/windows/smb/ms17_010_eternalblue",
+    "type": "exploit",
+    "rank": 200,
+    "disclosure_date": "2017-03-14 00:00:00 -0300",
+    "check": true,
+    "platform": "Windows",
+    "description": "This module is a port of the Equation Group ETERNALBLUE exploit.",
+    "references": ["CVE-2017-0144", "MSB-MS17-010", "URL-https://example"],
+    "rport": 445,
+    "author": ["Equation Group", "wvu <wvu@metasploit.com>"]
+  }
+}
