@@ -1,7 +1,20 @@
+<div align="center">
+
+<img src="assets/venomscope.png" alt="venomscope" width="132">
+
 # venomscope
 
-TUI para montar payloads com o `msfvenom` sem decorar a lista de formatos,
-encoders e opções de cada payload. Irmão do
+TUI para montar payloads do `msfvenom` sem decorar formato, encoder e opção de
+cada um.
+
+![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-ce422b?logo=rust&logoColor=white)
+![ratatui](https://img.shields.io/badge/TUI-ratatui-56d17a)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-c7ef5f)
+
+</div>
+
+Busca o catálogo local do Metasploit, explica cada payload e monta a linha do
+`msfvenom` pra gerar o arquivo. Irmão do
 [msfscope](https://github.com/PirataZang/msfscope), que faz o mesmo para os
 módulos do Metasploit.
 
