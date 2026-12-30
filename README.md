@@ -108,6 +108,7 @@ Dentro da TUI:
 | `↑` `↓`         | move ou rola (ou `j` / `k`)                       |
 | `1` a `5`       | pula para a seção (`Tab` vai para a próxima)      |
 | `←` `→` no menu | troca de seção; `↓` ou `Enter` entra              |
+| `Enter` em Gerar | abre o campo; `←` `→` trocam a opção, `Enter` confirma, `Esc` desfaz |
 | `Espaço`        | lista o que dá para fazer naquele momento         |
 | `Ctrl+P` ou `:` | vai direto a um payload, seção ou tema            |
 | `/`             | busca por nome, plataforma ou arch                |

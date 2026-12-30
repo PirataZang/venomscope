@@ -79,6 +79,8 @@ pub enum Focus {
 pub enum Edit {
     Query,
     Field,
+    /// Escolhendo entre opções com ←→ (tela Gerar).
+    Choice,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -148,6 +150,8 @@ pub struct App {
 
     pub edit: Option<Edit>,
     pub edit_field: Option<FieldId>,
+    /// Formulário de antes da escolha, para o Esc desfazer.
+    before_choice: Option<Build>,
     pub input: String,
     pub overlay: Option<Overlay>,
     pub overlay_cursor: usize,
@@ -358,23 +362,42 @@ impl App {
         self.go(Sec::Gerar, Focus::Main);
     }
 
-    /// Enter/←→ num campo: ciclo nas escolhas, edição nos de texto.
-    fn gerar_activate(&mut self, dir: isize) {
+    /// Enter num campo: abre a escolha ou a edição do texto.
+    fn gerar_activate(&mut self) {
         let Some(id) = self.gerar_field_at(self.gerar_sel) else {
             return;
         };
+        self.edit_field = Some(id);
         if id.is_choice() {
-            if let Some(b) = &mut self.build {
-                b.cycle(id, dir);
-            }
-        } else if dir == 0 {
-            self.edit_field = Some(id);
+            self.before_choice = self.build.clone();
+            self.edit = Some(Edit::Choice);
+        } else {
             self.input = self
                 .build
                 .as_ref()
                 .map(|b| b.text_of(id))
                 .unwrap_or_default();
             self.edit = Some(Edit::Field);
+        }
+    }
+
+    fn cycle_choice(&mut self, dir: isize) {
+        if let (Some(id), Some(b)) = (self.edit_field, &mut self.build) {
+            b.cycle(id, dir);
+        }
+    }
+
+    fn choice_key(&mut self, code: KeyCode) {
+        use KeyCode::*;
+        match code {
+            Left | Char('h') => self.cycle_choice(-1),
+            Right | Char('l') => self.cycle_choice(1),
+            Enter => self.commit_edit(),
+            Esc => {
+                self.build = self.before_choice.take();
+                self.edit = None;
+            }
+            _ => {}
         }
     }
 
@@ -512,7 +535,7 @@ impl App {
                     self.use_payload(&full);
                 }
             }
-            (Focus::Main, Sec::Gerar) => self.gerar_activate(0),
+            (Focus::Main, Sec::Gerar) => self.gerar_activate(),
             (Focus::Main, Sec::Saidas) => self.copy_output_path(),
             _ => {}
         }
@@ -549,6 +572,9 @@ impl App {
     }
 
     pub fn wheel(&mut self, d: isize) {
+        if self.edit == Some(Edit::Choice) {
+            return;
+        }
         self.move_by(d);
     }
 
@@ -685,7 +711,7 @@ impl App {
             (Focus::Main, Sec::Busca | Sec::Favoritos) => Some("detalhe"),
             (Focus::Detail, Sec::Busca | Sec::Favoritos) => Some("montar payload"),
             (Focus::Main, Sec::Gerar) => match self.gerar_field_at(self.gerar_sel) {
-                Some(id) if id.is_choice() => Some("próxima opção"),
+                Some(id) if id.is_choice() => Some("escolher"),
                 Some(_) => Some("editar"),
                 None => None,
             },
@@ -744,6 +770,10 @@ impl App {
     // ---- teclado ----
 
     pub fn on_key(&mut self, key: KeyEvent) {
+        if self.edit == Some(Edit::Choice) {
+            self.choice_key(key.code);
+            return;
+        }
         if self.edit.is_some() {
             self.edit_key(key);
             return;
@@ -765,6 +795,10 @@ impl App {
 
     fn edit_key(&mut self, key: KeyEvent) {
         use KeyCode::*;
+        use ratatui::crossterm::event::KeyModifiers;
+        // AltGr chega como Ctrl+Alt no Windows e precisa continuar digitando.
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL)
+            && !key.modifiers.contains(KeyModifiers::ALT);
         match key.code {
             Esc => {
                 self.input.clear();
@@ -778,15 +812,16 @@ impl App {
                 self.input.pop();
                 self.after_typing();
             }
-            Char('u')
-                if key
-                    .modifiers
-                    .contains(ratatui::crossterm::event::KeyModifiers::CONTROL) =>
-            {
+            // Alguns terminais mandam Backspace como 0x08, que é Ctrl+H.
+            Char('h') if ctrl => {
+                self.input.pop();
+                self.after_typing();
+            }
+            Char('u') if ctrl => {
                 self.input.clear();
                 self.after_typing();
             }
-            Char(c) => {
+            Char(c) if !ctrl => {
                 self.input.push(c);
                 self.after_typing();
             }
@@ -826,6 +861,10 @@ impl App {
                 }
                 self.edit = None;
                 self.input.clear();
+            }
+            Some(Edit::Choice) => {
+                self.before_choice = None;
+                self.edit = None;
             }
             None => {}
         }
@@ -888,7 +927,7 @@ impl App {
             Right | Char('l') => match (self.foc, self.sec) {
                 (Focus::Rail, _) => self.enter(),
                 (Focus::Main, Sec::Inicio) => self.enter(),
-                (Focus::Main, Sec::Gerar) => self.gerar_activate(1),
+                (Focus::Main, Sec::Gerar) => return false,
                 (Focus::Main, _) if self.can_detail() => self.foc = Focus::Detail,
                 _ => return false,
             },
@@ -930,6 +969,14 @@ impl App {
     // ---- mouse ----
 
     pub fn on_hit(&mut self, hit: Hit) {
+        if self.edit == Some(Edit::Choice) {
+            // clicar de novo no campo aberto passa para a próxima opção
+            if matches!(hit, Hit::Row(n) if n == self.gerar_sel) {
+                self.cycle_choice(1);
+                return;
+            }
+            self.commit_edit();
+        }
         if self.edit == Some(Edit::Field) && self.overlay != Some(Overlay::Palette) {
             self.commit_edit();
         }
@@ -940,7 +987,7 @@ impl App {
                 if self.sec == Sec::Gerar {
                     self.gerar_sel = n;
                     self.foc = Focus::Main;
-                    self.gerar_activate(0);
+                    self.gerar_activate();
                 } else if self.sel[i] == n && self.foc == Focus::Main {
                     self.enter();
                 } else {
@@ -1015,6 +1062,21 @@ mod tests {
     }
 
     #[test]
+    fn ctrl_h_erases_and_ctrl_letters_are_not_typed() {
+        use ratatui::crossterm::event::KeyModifiers;
+        let mut a = app();
+        keys(&mut a, "2/bind");
+        a.on_key(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::CONTROL));
+        assert_eq!(a.query, "bin");
+        a.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
+        assert_eq!(a.query, "bin");
+        a.on_key(KeyEvent::from(KeyCode::Backspace));
+        assert_eq!(a.query, "bi");
+        keys(&mut a, "h");
+        assert_eq!(a.query, "bih");
+    }
+
+    #[test]
     fn platform_filter_keeps_only_that_platform() {
         let mut a = app();
         keys(&mut a, "2");
@@ -1062,6 +1124,56 @@ mod tests {
         assert!(argv.iter().any(|x| x == "LHOST=10.0.0.5"));
         assert!(argv.contains(&"-o".to_string()));
         let _ = std::fs::remove_dir_all(a.store.dir.unwrap());
+    }
+
+    #[test]
+    fn choice_needs_enter_and_arrows_go_both_ways() {
+        let mut a = app();
+        keys(&mut a, "2\n\n");
+        a.gerar_sel = a
+            .gerar_fields()
+            .iter()
+            .position(|i| {
+                matches!(
+                    i,
+                    venom::Item::Field {
+                        id: FieldId::Format,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let (start, name) = {
+            let b = a.build.as_ref().unwrap();
+            (b.format, b.outfile.clone())
+        };
+        let len = venom::FORMATS.len();
+        let fmt = |a: &App| a.build.as_ref().unwrap().format;
+        let press = |a: &mut App, k| a.on_key(KeyEvent::from(k));
+
+        press(&mut a, KeyCode::Right);
+        assert_eq!((fmt(&a), a.foc), (start, Focus::Main), "sem Enter não muda");
+
+        press(&mut a, KeyCode::Enter);
+        press(&mut a, KeyCode::Left);
+        assert_eq!(fmt(&a), (start + len - 1) % len);
+        assert_eq!((a.sec, a.foc), (Sec::Gerar, Focus::Main));
+        press(&mut a, KeyCode::Esc);
+        assert_eq!(fmt(&a), start, "Esc desfaz");
+        assert_eq!(a.build.as_ref().unwrap().outfile, name);
+
+        press(&mut a, KeyCode::Enter);
+        press(&mut a, KeyCode::Right);
+        press(&mut a, KeyCode::Enter);
+        assert_eq!((fmt(&a), a.edit), ((start + 1) % len, None));
+
+        // mouse: abre, avança e confirma ao clicar em outro lugar
+        let row = Hit::Row(a.gerar_sel);
+        a.on_hit(row);
+        a.on_hit(row);
+        assert_eq!((fmt(&a), a.edit), ((start + 2) % len, Some(Edit::Choice)));
+        a.on_hit(Hit::Nothing);
+        assert_eq!((fmt(&a), a.edit), ((start + 2) % len, None));
     }
 
     #[test]

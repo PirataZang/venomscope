@@ -268,6 +268,7 @@ fn footer(c: &mut Canvas, app: &App) {
     let y = a.height - 1;
     c.fill(Rect::new(0, y, a.width, 1), Ink::Pan);
     let (mode, k) = match (app.edit, app.foc) {
+        (Some(Edit::Choice), _) => ("ESCOLHER", Ink::Hi),
         (Some(_), _) => ("ESCREVER", Ink::Hi),
         (_, Focus::Rail) if app.menu => ("MENU", Ink::Acc),
         (_, Focus::Rail) => ("TRILHO", Ink::Acc),
@@ -283,6 +284,7 @@ fn footer(c: &mut Canvas, app: &App) {
                 ("Ctrl+U", "apaga"),
             ],
             Edit::Field => &[("Enter", "salva"), ("Esc", "desiste"), ("Ctrl+U", "apaga")],
+            Edit::Choice => &[("←→", "troca"), ("Enter", "confirma"), ("Esc", "desiste")],
         };
         for (key, what) in hint {
             x = hint_at(c, x, y, key, what);

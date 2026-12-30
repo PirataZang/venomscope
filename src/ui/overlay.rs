@@ -120,6 +120,7 @@ fn help(c: &mut Canvas) {
         ("↑ ↓ j k", "move ou rola"),
         ("1 a 5", "pula para a seção (Tab: próxima)"),
         ("← → no menu", "troca de seção; ↓ entra"),
+        ("Enter ← →", "em Gerar: abre o campo e troca a opção"),
         ("/ t x", "busca, filtros, limpa"),
         ("f", "favorita o payload"),
         ("g", "gera o arquivo com o msfvenom"),

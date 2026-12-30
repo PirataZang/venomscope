@@ -215,7 +215,11 @@ pub fn gerar(c: &mut Canvas, app: &mut App, r: Rect) {
                 if sel {
                     c.selected(line, on);
                 }
-                let lk = if *required && value.trim().is_empty() {
+                let choosing =
+                    app.edit == Some(crate::app::Edit::Choice) && app.edit_field == Some(*id);
+                let lk = if choosing {
+                    Ink::Hi
+                } else if *required && value.trim().is_empty() {
                     Ink::Warn
                 } else {
                     Ink::Fg
@@ -227,16 +231,13 @@ pub fn gerar(c: &mut Canvas, app: &mut App, r: Rect) {
                     app.edit == Some(crate::app::Edit::Field) && app.edit_field == Some(*id);
                 if editing {
                     input_at(c, vx, y, vw, &app.input, Ink::Fg);
+                } else if choosing {
+                    let v = truncate(value, vw.saturating_sub(6) as usize);
+                    c.pill(vx, y, &format!("‹ {v} ›"), Ink::Hi);
                 } else if *choice {
-                    c.put(vx, y, "‹ ", Ink::Acc, false);
-                    c.put(
-                        vx + 2,
-                        y,
-                        &truncate(value, vw.saturating_sub(4) as usize),
-                        Ink::Hi,
-                        sel,
-                    );
-                    c.right(i.right(), y, " ›", Ink::Acc, false);
+                    let v = truncate(value, vw.saturating_sub(2) as usize);
+                    c.put(vx, y, &v, Ink::Hi, sel);
+                    c.right(i.right(), y, "▾", Ink::Dim, false);
                 } else {
                     let (txt, ink) = if value.trim().is_empty() {
                         (placeholder(*id, *required), Ink::Dim)
