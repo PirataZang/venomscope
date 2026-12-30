@@ -126,6 +126,7 @@ fn help(c: &mut Canvas) {
         ("g", "gera o arquivo com o msfvenom"),
         ("y", "copia o comando (Gerar) ou o caminho (Saídas)"),
         ("d", "apaga um arquivo gerado"),
+        ("E", "abre a pasta de saída no explorador (Saídas)"),
         ("z", "amplia a coluna em foco"),
         (": Ctrl+P", "ir para payload, seção ou tema"),
         ("Espaço", "o que dá para fazer agora"),

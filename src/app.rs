@@ -159,6 +159,8 @@ pub struct App {
 
     status: Option<(String, Instant)>,
     pub clip: Option<String>,
+    /// Pasta que `main` deve abrir no explorador de arquivos.
+    pub open_dir: Option<std::path::PathBuf>,
     /// Argumentos do msfvenom a rodar; `main` suspende a TUI e executa.
     pub generate: Option<Vec<String>>,
     /// Caminho do último arquivo que `main` mandou gerar (para registrar).
@@ -353,6 +355,19 @@ impl App {
         }
     }
 
+    /// Entrada por linha de comando (msfscope -> venomscope): abre `fullname`
+    /// no Gerar e preenche as opções passadas que o payload tem (LHOST, LPORT...).
+    pub fn prefill(&mut self, fullname: &str, sets: &[(String, String)]) {
+        self.use_payload(fullname);
+        if let Some(b) = &mut self.build {
+            for (k, v) in sets {
+                if let Some(opt) = b.opts.iter_mut().find(|(n, _)| n == k) {
+                    opt.1 = v.clone();
+                }
+            }
+        }
+    }
+
     /// Começa a montar `fullname` na tela Gerar.
     pub fn use_payload(&mut self, fullname: &str) {
         self.build = Some(Build::new(fullname));
@@ -452,6 +467,18 @@ impl App {
         {
             self.clip = Some(p.to_string_lossy().to_string());
         }
+    }
+
+    fn open_output_dir(&mut self) {
+        let Some(dir) = self.store.output_path("") else {
+            self.say("Sem pasta Documentos/venomscope para abrir.");
+            return;
+        };
+        if self.store.ensure_output_dir().is_err() {
+            self.say("Não consegui criar a pasta saida/.");
+            return;
+        }
+        self.open_dir = Some(dir);
     }
 
     fn delete_output(&mut self) {
@@ -739,9 +766,12 @@ impl App {
                     add("g", ch('g'), "gerar arquivo");
                     add("y", ch('y'), "copiar comando");
                 }
-                Sec::Saidas if self.rows_len() > 0 => {
-                    add("y", ch('y'), "copiar caminho");
-                    add("d", ch('d'), "apagar");
+                Sec::Saidas => {
+                    add("E", ch('E'), "abrir pasta");
+                    if self.rows_len() > 0 {
+                        add("y", ch('y'), "copiar caminho");
+                        add("d", ch('d'), "apagar");
+                    }
                 }
                 _ => {}
             }
@@ -959,6 +989,7 @@ impl App {
             Char('g') if gerar => self.start_generate(),
             Char('y') if gerar => self.copy_command(),
 
+            Char('E') if saidas => self.open_output_dir(),
             Char('y') if saidas && self.rows_len() > 0 => self.copy_output_path(),
             Char('d') if saidas && self.rows_len() > 0 => self.delete_output(),
             _ => return false,
@@ -1100,6 +1131,20 @@ mod tests {
     }
 
     #[test]
+    fn prefill_opens_gerar_with_options_set() {
+        let mut a = app();
+        a.prefill(
+            "windows/x64/meterpreter/reverse_tcp",
+            &[("LHOST".into(), "10.0.0.1".into())],
+        );
+        assert_eq!(a.sec, Sec::Gerar);
+        let b = a.build.as_ref().unwrap();
+        assert_eq!(b.payload, "windows/x64/meterpreter/reverse_tcp");
+        assert!(b.opts.iter().any(|(k, v)| k == "LHOST" && v == "10.0.0.1"));
+        assert!(b.argv("out.exe").contains(&"LHOST=10.0.0.1".to_string()));
+    }
+
+    #[test]
     fn generate_blocks_when_required_missing() {
         let mut a = app();
         keys(&mut a, "2\n\ng");
@@ -1174,6 +1219,22 @@ mod tests {
         assert_eq!((fmt(&a), a.edit), ((start + 2) % len, Some(Edit::Choice)));
         a.on_hit(Hit::Nothing);
         assert_eq!((fmt(&a), a.edit), ((start + 2) % len, None));
+    }
+
+    #[test]
+    fn shift_e_opens_output_dir_only_in_saidas() {
+        let mut a = app();
+        let dir = std::env::temp_dir().join(format!("venomscope-open-{}", std::process::id()));
+        a.store = Store {
+            dir: Some(dir.clone()),
+        };
+        keys(&mut a, "2E");
+        assert!(a.open_dir.is_none());
+        keys(&mut a, "5E"); // funciona mesmo sem nenhum arquivo gerado
+        let opened = a.open_dir.take().unwrap();
+        assert_eq!(opened, dir.join("saida"));
+        assert!(opened.is_dir());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

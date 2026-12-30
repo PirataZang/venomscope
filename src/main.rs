@@ -15,9 +15,11 @@ use venomscope::{ui, util};
 const HELP: &str = "venomscope — TUI para montar e gerar payloads do msfvenom
 
 USO:
-  venomscope            abre a interface
-  venomscope --version  mostra a versão
-  venomscope --help     mostra esta ajuda
+  venomscope                    abre a interface
+  venomscope -p <payload>       abre já montando o payload na tela Gerar
+  venomscope -p <p> -s K=V      preenche a opção K (repetível, ex.: -s LHOST=10.0.0.1)
+  venomscope --version          mostra a versão
+  venomscope --help             mostra esta ajuda
 
 Lê o catálogo de módulos de ~/.msf4/store/modules_metadata.json (gerado pelo
 Metasploit) e chama o msfvenom para gerar os arquivos em Documentos/venomscope.
@@ -25,24 +27,47 @@ Use apenas em sistemas seus ou com autorização por escrito.";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
-        Some("--version" | "-V") => {
-            println!("venomscope {}", env!("CARGO_PKG_VERSION"));
-            return;
+    let mut payload: Option<String> = None;
+    let mut sets: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--version" | "-V" => {
+                println!("venomscope {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "--help" | "-h" => {
+                println!("{HELP}");
+                return;
+            }
+            "--payload" | "-p" => {
+                i += 1;
+                let Some(p) = args.get(i) else {
+                    eprintln!("--payload exige um valor\n\n{HELP}");
+                    std::process::exit(2);
+                };
+                payload = Some(p.clone());
+            }
+            "--set" | "-s" => {
+                i += 1;
+                match args.get(i).and_then(|kv| kv.split_once('=')) {
+                    Some((k, v)) => sets.push((k.to_string(), v.to_string())),
+                    None => {
+                        eprintln!("--set exige KEY=VALOR\n\n{HELP}");
+                        std::process::exit(2);
+                    }
+                }
+            }
+            other => {
+                eprintln!("Opção desconhecida: {other}\n\n{HELP}");
+                std::process::exit(2);
+            }
         }
-        Some("--help" | "-h") => {
-            println!("{HELP}");
-            return;
-        }
-        Some(other) => {
-            eprintln!("Opção desconhecida: {other}\n\n{HELP}");
-            std::process::exit(2);
-        }
-        None => {}
+        i += 1;
     }
 
     survive_interrupts();
-    if let Err(e) = run() {
+    if let Err(e) = run(payload.as_deref(), &sets) {
         eprintln!("venomscope: {e}");
         std::process::exit(1);
     }
@@ -69,13 +94,16 @@ fn load_cache() -> String {
         .unwrap_or_default()
 }
 
-fn run() -> io::Result<()> {
+fn run(payload: Option<&str>, sets: &[(String, String)]) -> io::Result<()> {
     if !io::stdout().is_terminal() {
         eprintln!("venomscope precisa de um terminal interativo.");
         std::process::exit(1);
     }
 
     let mut app = App::new(&load_cache(), Store::open());
+    if let Some(p) = payload {
+        app.prefill(p, sets);
+    }
 
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -102,6 +130,13 @@ fn run() -> io::Result<()> {
                 "Copiado"
             } else {
                 "Enviado ao terminal para copiar (se ele aceitar OSC 52)"
+            });
+            continue;
+        }
+        if let Some(dir) = app.open_dir.take() {
+            app.say(match open_folder(&dir) {
+                Ok(()) => format!("Abrindo {}", dir.display()),
+                Err(e) => format!("Não consegui abrir a pasta: {e}"),
             });
             continue;
         }
@@ -178,6 +213,46 @@ fn copy(text: &str) -> bool {
     let _ = write!(out, "\x1b]52;c;{}\x07", util::base64(text.as_bytes()));
     let _ = out.flush();
     false
+}
+
+/// Abre `dir` no explorador de arquivos do sistema, sem travar a TUI.
+fn open_folder(dir: &std::path::Path) -> io::Result<()> {
+    let tool = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let mut cmd = Command::new(tool);
+    cmd.arg(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // grupo próprio: o Ctrl+C dado no msfvenom não fecha o explorador
+        cmd.process_group(0);
+        // com sudo, o explorador abre como o usuário, sem privilégio de root
+        let id = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u32>().ok());
+        if let (Some(u), Some(g)) = (id("SUDO_UID"), id("SUDO_GID")) {
+            cmd.uid(u)
+                .gid(g)
+                .env("XDG_RUNTIME_DIR", format!("/run/user/{u}"))
+                .env(
+                    "DBUS_SESSION_BUS_ADDRESS",
+                    format!("unix:path=/run/user/{u}/bus"),
+                );
+            if let Some(home) = util::user_home() {
+                cmd.env("HOME", home);
+            }
+        }
+    }
+    let mut child = cmd.spawn()?;
+    // recolhe o processo quando ele terminar, para não virar zumbi
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// Suspende a TUI e roda o msfvenom em primeiro plano para o usuário ver a

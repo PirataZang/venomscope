@@ -41,7 +41,7 @@ A navegação e as dicas de tecla são em português. Tudo que vem do Metasploit
   `msfvenom` de verdade e salva o arquivo em `Documentos/venomscope/saida/`.
   `y` copia o comando em vez de rodar.
 - **Saídas**: lista os arquivos já gerados, com tamanho e idade. `y` copia o
-  caminho, `d` apaga.
+  caminho, `d` apaga e `Shift+E` abre a pasta no explorador de arquivos.
 
 Tudo é salvo em `Documentos/venomscope`: os favoritos e os recentes em arquivos
 de texto, os payloads gerados em `saida/`.
@@ -116,6 +116,7 @@ Dentro da TUI:
 | `f`             | favorita o payload                                |
 | `g` `y`         | em Gerar: roda o `msfvenom`, copia o comando      |
 | `y` `d`         | em Saídas: copia o caminho, apaga o arquivo       |
+| `Shift+E`       | em Saídas: abre a pasta no explorador de arquivos |
 | `z`             | amplia a coluna em foco                           |
 | `T`             | troca o tema (veneno, ameixa, papel)              |
 | `?`             | ajuda                                             |
